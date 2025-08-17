@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prot: Login animado -> Página estilo PPT</title>
+  <style>
+    /*index*/ /* Página completa y reset básico */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#6dd3b3;
+      --soft:#e6eef0;
+      --danger:#ff5b6e;
+      --muted:#98a3b3;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, Arial; background:linear-gradient(180deg, #071026 0%, #0b1630 100%); color:var(--soft); -webkit-font-smoothing:antialiased}
+    .center{
+      min-height:100vh; display:flex; align-items:center; justify-content:center; padding:30px;
+    }
+
+    /*index*/ /* Card login */
+    .login-card{
+      width:380px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px; padding:28px; box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03); position:relative;
+      transform: translateY(10px);
+      opacity:0;
+      animation:fadeInUp 700ms ease forwards;
+    }
+    @keyframes fadeInUp{ to { transform: translateY(0); opacity:1 } }
+
+    .logo{ font-weight:700; font-size:20px; margin-bottom:10px; color:var(--accent) }
+    label{ display:block; font-size:13px; margin-top:12px; color:var(--muted)}
+    input[type="text"], input[type="password"]{
+      width:100%; padding:10px 12px; margin-top:6px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);
+      background:rgba(255,255,255,0.02); color:var(--soft); outline:none; transition:box-shadow .18s, transform .08s;
+    }
+    input:focus{ box-shadow:0 6px 18px rgba(13, 44, 64, 0.5); transform:translateY(-2px) }
+
+    .row{ position:relative; }
+    .error-tip{
+      position:absolute; right:-260px; top:30px; color:var(--danger); font-size:13px; white-space:nowrap;
+      opacity:0; transform:translateX(6px); transition:all .25s ease;
+    }
+    .error-tip.show{ opacity:1; transform:translateX(0) }
+
+    .actions{ display:flex; align-items:center; justify-content:space-between; margin-top:18px }
+    .btn{
+      background:var(--accent); color:#042225; border:none; padding:10px 18px; border-radius:10px; cursor:pointer; font-weight:600;
+      transition:transform .09s ease, box-shadow .09s ease;
+    }
+    .btn:active{ transform:scale(.98) }
+    .link{ color:var(--muted); font-size:13px; text-decoration:underline; cursor:pointer }
+
+    /* Loader overlay */
+    .overlay{
+      position:fixed; left:0; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(180deg, rgba(2,6,23,0.6), rgba(2,6,23,0.85)); z-index:60; visibility:hidden; opacity:0; transition:opacity .25s;
+    }
+    .overlay.show{ visibility:visible; opacity:1 }
+
+    .loader{
+      width:220px; height:260px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+      padding:18px; border:1px solid rgba(255,255,255,0.03);
+    }
+    /* SVG circle */
+    .progress-svg{ width:120px; height:120px; display:block }
+    .percent{ font-size:18px; font-weight:700; color:var(--soft); margin-top:6px }
+
+    /* Text animated debajo que 'se mueve' */
+    .loader-text{ font-size:13px; color:var(--muted); animation:floatText 900ms ease-in-out infinite alternate; }
+    @keyframes floatText{ from { transform:translateY(0) } to { transform:translateY(-6px) } }
+
+    /* Main area (post-login) */
+    .main{
+      display:none; gap:18px; align-items:flex-start; justify-content:center; flex-direction:column; width:720px;
+      max-width:94%; text-align:center;
+    }
+    .main.show{ display:flex }
+    .letter-card{
+      width:420px; margin:0 auto; background: linear-gradient(180deg,#071426, #0b2431); border-radius:14px; padding:20px; position:relative;
+      transform-origin:center; transition:transform .28s ease, box-shadow .28s ease;
+      cursor:pointer;
+    }
+    .letter-card:active{ transform: scale(.98) }
+
+    /* mini hoja dentro de la carta */
+    .page{
+      width:220px; height:140px; background:linear-gradient(180deg,#fff,#f8f6ff); color:#0b1220; margin:0 auto; border-radius:8px;
+      display:flex; align-items:center; justify-content:center; padding:12px; box-shadow:0 8px 20px rgba(2,6,23,0.4);
+      transform-origin:center; transition: transform 320ms ease, opacity 320ms ease;
+    }
+    .page.hide{ opacity:0; transform: translateY(12px) scale(.96) }
+
+    /* salida de la hoja (anim) */
+    .page.exit{
+      animation:slideOut 700ms cubic-bezier(.2,.9,.3,1) forwards;
+    }
+    @keyframes slideOut{
+      0%{ transform: translateY(0) scale(1); opacity:1 }
+      100%{ transform: translateY(-220px) rotate(-8deg) scale(.8); opacity:0 }
+    }
+
+    /* Modal mensaje (diapositiva 5) */
+    .modal{
+      width:640px; max-width:95%; background:linear-gradient(180deg,#062230,#07283a); border-radius:14px; padding:18px; color:var(--soft);
+      box-shadow:0 30px 60px rgba(2,6,18,0.6); margin:20px auto; position:relative; overflow:hidden;
+      opacity:0; transform: translateY(16px) scale(.98); transition:all .4s cubic-bezier(.2,.9,.3,1);
+    }
+    .modal.show{ opacity:1; transform: translateY(0) scale(1) }
+
+    .stars{ position:absolute; inset:0; pointer-events:none; overflow:hidden }
+    .star{
+      position:absolute; font-size:22px; color: #ffd86b; opacity:0.9;
+      animation:floatStar linear infinite;
+    }
+    @keyframes floatStar{
+      from{ transform: translateY(120px) rotate(0deg); opacity:0 }
+      50%{ opacity:1 }
+      to{ transform: translateY(-80px) rotate(360deg); opacity:0 }
+    }
+
+    .congrats-text{ text-align:left; padding:14px; font-size:15px; line-height:1.45; color:var(--soft) }
+
+    .final-btn{ margin-top:14px; background:transparent; border:1px solid rgba(255,255,255,0.06); padding:8px 14px; border-radius:10px; color:var(--soft); cursor:pointer }
+    .final-btn:active{ transform:scale(.98) }
+
+    /* Cerrar / pantalla final */
+    .bye{
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#071026; color:var(--soft); z-index:120;
+      font-size:18px; flex-direction:column; gap:8px; opacity:0; visibility:hidden; transition:opacity .25s;
+    }
+    .bye.show{ opacity:1; visibility:visible }
+
+    /* responsive */
+    @media (max-width:880px){
+      .error-tip{ display:none }
+      .login-card{ width:92% }
+    }
+  </style>
+</head>
+<body>
+  <div class="center">
+    <!-- Login card -->
+    <div class="login-card" id="loginCard" aria-hidden="false">
+      <div class="logo">Mi Proyecto — Inicio de sesión</div>
+      <div class="row">
+        <label for="user">Usuario:</label>
+        <input id="user" type="text" autocomplete="username" placeholder="Ej: Karol Dev" value="">
+        <div class="error-tip" id="userError">Usuario Incorrecto</div>
+      </div>
+
+      <div class="row" style="margin-top:6px;">
+        <label for="pass">Contraseña:</label>
+        <input id="pass" type="password" autocomplete="current-password" placeholder="Contraseña">
+        <div class="error-tip" id="passError">Contraseña Incorrecta</div>
+      </div>
+
+      <div class="actions">
+        <div class="link" id="forgot">¿Olvidó su contraseña?</div>
+        <button class="btn" id="entrar">Entrar</button>
+      </div>
+    </div>
+
+    <!-- Área principal (oculta hasta login) -->
+    <div class="main" id="mainArea" role="main" aria-hidden="true">
+      <div style="text-align:center">
+        <h2 style="margin:0 0 6px 0">Bienvenido/a</h2>
+        <p style="margin:0 0 12px 0; color:var(--muted)">Haz clic en la carta para ver la sorpresa 🎉</p>
+      </div>
+
+      <div class="letter-card" id="letterCard" title="Haz clic para abrir la carta">
+        <div style="font-weight:700; color:var(--accent); margin-bottom:8px">Tarjeta especial</div>
+        <div class="page" id="miniPage">
+          <div style="font-size:13px; color:#072122; padding:6px; text-align:center;">
+            Hoja de mensaje (previsualización).<br><small style="color:#25343b">Haz clic en la hoja para revelar</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- modal mensaje (diapositiva 5) -->
+      <div class="modal" id="modalMsg" aria-hidden="true">
+        <div class="stars" id="starsContainer"></div>
+        <div class="congrats-text">
+          <!-- Mensaje tomado de la diapositiva 5 -->
+          <h3 style="margin-top:0;color:#ffdfe6">¡Feliz Cumpleaños preciosa!</h3>
+          <p>Feliz cumpleaños preciosa, felices 18 añitos espero que la pases super bonito hoy, estoy seguro que en los proyectos que tienes a futuro se van a cumplir, y que todo saldrá super bien, ¿si? Sin más que decir, te deseo la mejor de las suertes para ti, y que cumplas todos tus objetivos, muak. Te quiero mucho.</p>
+          <div style="display:flex; gap:10px; justify-content:flex-end">
+            <button class="final-btn" id="finalizar">Finalizar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Loader overlay -->
+  <div class="overlay" id="overlay">
+    <div class="loader" role="status" aria-live="polite">
+      <svg class="progress-svg" viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="g1" x1="0" x2="1">
+            <stop offset="0%" stop-color="#6dd3b3" />
+            <stop offset="100%" stop-color="#6dd3b3" stop-opacity="0.9" />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="45" stroke="rgba(255,255,255,0.06)" stroke-width="10" fill="none"/>
+        <circle id="progressCircle" cx="60" cy="60" r="45" stroke="url(#g1)" stroke-width="10" fill="none"
+                stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="282.743" stroke-dashoffset="282.743"/>
+      </svg>
+      <div class="percent" id="percentText">0 %</div>
+      <div class="loader-text" id="loaderText">Cargando contenido…</div>
+    </div>
+  </div>
+
+  <!-- Bye / Closing screen -->
+  <div class="bye" id="bye">
+    <div id="byeText">Cerrando sesión…</div>
+    <div id="byePercent">0 %</div>
+  </div>
+
+  <script>
+    /* Datos esperados (tal como solicitaste) */
+    const EXPECTED_USER = "Karol Dev";
+    const EXPECTED_PASS = "KarolDev1";
+
+    /* Elementos */
+    const userInput = document.getElementById('user');
+    const passInput = document.getElementById('pass');
+    const entrarBtn = document.getElementById('entrar');
+    const userError = document.getElementById('userError');
+    const passError = document.getElementById('passError');
+
+    const overlay = document.getElementById('overlay');
+    const progressCircle = document.getElementById('progressCircle');
+    const percentText = document.getElementById('percentText');
+    const loaderText = document.getElementById('loaderText');
+
+    const mainArea = document.getElementById('mainArea');
+    const letterCard = document.getElementById('letterCard');
+    const miniPage = document.getElementById('miniPage');
+
+    const modalMsg = document.getElementById('modalMsg');
+    const starsContainer = document.getElementById('starsContainer');
+
+    const finalizarBtn = document.getElementById('finalizar');
+    const bye = document.getElementById('bye');
+    const byePercent = document.getElementById('byePercent');
+
+    /* Utils */
+    function showError(el){ el.classList.add('show') }
+    function hideError(el){ el.classList.remove('show') }
+
+    // Validación simple
+    function validate(){
+      let ok = true;
+      // usuario
+      if(userInput.value.trim() !== EXPECTED_USER){
+        showError(userError); ok = false;
+      } else hideError(userError);
+      // pass
+      if(passInput.value !== EXPECTED_PASS){
+        showError(passError); ok = false;
+      } else hideError(passError);
+      return ok;
+    }
+
+    entrarBtn.addEventListener('click', (e)=>{
+      e.preventDefault();
+      // limpiar mensajes
+      hideError(userError); hideError(passError);
+
+      if(validate()){
+        // mostrar loader
+        showLoaderThenMain();
+      } else {
+        // pequeña vibración visual en card para feedback
+        const card = document.getElementById('loginCard');
+        card.animate([{ transform: 'translateX(0)' }, { transform:'translateX(-6px)' }, { transform:'translateX(6px)' }, { transform:'translateX(0)'}], { duration:300, easing:'ease-out' });
+      }
+    });
+
+    // También permitir Enter en inputs
+    [userInput, passInput].forEach(inp=>{
+      inp.addEventListener('keydown', (ev)=>{
+        if(ev.key === 'Enter') entrarBtn.click();
+      });
+    });
+
+    /* Loader animation: animar SVG circle y porcentaje */
+    function showLoaderThenMain(){
+      overlay.classList.add('show');
+      let pct = 0;
+      const circumference = 2 * Math.PI * 45; // r=45
+      progressCircle.style.strokeDasharray = circumference.toFixed(3);
+
+      // animar de 0 a 100 en ~2200ms con update cada 20ms
+      const duration = 2200;
+      const start = performance.now();
+      function step(time){
+        const t = Math.min(1, (time - start) / duration);
+        // suavizado easing (easeOutCubic)
+        const eased = 1 - Math.pow(1 - t, 3);
+        pct = Math.round(eased * 100);
+        percentText.textContent = pct + " %";
+        const dash = circumference * (1 - pct / 100);
+        progressCircle.style.strokeDashoffset = dash.toFixed(3);
+        // sutil movimiento del texto (ya hecho con CSS via .loader-text)
+        if(t < 1) requestAnimationFrame(step);
+        else {
+          // finalizar
+          setTimeout(()=> {
+            overlay.classList.remove('show');
+            showMainArea();
+          }, 350);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function showMainArea(){
+      mainArea.classList.add('show');
+      mainArea.setAttribute('aria-hidden','false');
+      // crear estrellas animadas en background
+      generateStars(10);
+    }
+
+    /* Carta -> mini hoja, interacción */
+    // Cuando se hace clic en la carta: pestaña reduce un poco (efecto)
+    letterCard.addEventListener('click', ()=>{
+      // efecto de reducir tamaño breve
+      letterCard.animate([{ transform: 'scale(1)' }, { transform: 'scale(.98)' }, { transform:'scale(1)' }], { duration:260 });
+      // mostrar la mini hoja si estaba oculta
+      miniPage.classList.remove('hide');
+    });
+
+    // Al hacer clic en la hoja: animación de salida y mostrar modal con mensaje
+    miniPage.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      // animar la hoja saliendo
+      miniPage.classList.add('exit');
+      // tras terminar, mostrar modal
+      setTimeout(()=> {
+        miniPage.classList.add('hide'); // ocultar preview
+        miniPage.classList.remove('exit');
+        showModalMessage();
+      }, 720);
+    });
+
+    function showModalMessage(){
+      modalMsg.classList.add('show');
+      modalMsg.setAttribute('aria-hidden','false');
+    }
+
+    /* Genera estrellas con animaciones independientes */
+    function generateStars(n){
+      starsContainer.innerHTML = '';
+      const w = modalMsg.clientWidth || 640;
+      const h = modalMsg.clientHeight || 300;
+      for(let i=0;i<n;i++){
+        const s = document.createElement('span');
+        s.className = 'star';
+        s.textContent = '★';
+        // posición aleatoria
+        const left = Math.random() * 100;
+        s.style.left = left + '%';
+        s.style.top = 80 + Math.random() * 30 + '%';
+        // duración y delay aleatorios para movimiento
+        const dur = 6 + Math.random() * 6;
+        const delay = Math.random() * -6;
+        s.style.animationDuration = dur + 's';
+        s.style.animationDelay = delay + 's';
+        // tamaño variable
+        s.style.fontSize = (12 + Math.random()*20) + 'px';
+        starsContainer.appendChild(s);
+      }
+    }
+
+    /* Botón Finalizar: animación de cierre tipo diapositiva 2, luego "cerrando sesión..." y limpiar */
+    finalizarBtn.addEventListener('click', ()=>{
+      // animación modal salida
+      modalMsg.animate([{ opacity:1, transform:'translateY(0)' }, { opacity:0, transform:'translateY(20px) scale(.98)'}], { duration:600, easing:'ease' });
+      setTimeout(()=> {
+        modalMsg.classList.remove('show');
+        // mostrar mensaje de cerrando sesión
+        doByeSequence();
+      }, 620);
+    });
+
+    function doByeSequence(){
+      bye.classList.add('show');
+      // animar porcentaje a 100 en ~1200ms
+      let pct = 0;
+      const duration = 1400;
+      const start = performance.now();
+      function step(time){
+        const t = Math.min(1, (time - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        pct = Math.round(eased * 100);
+        byePercent.textContent = pct + ' %';
+        if(t < 1) requestAnimationFrame(step);
+        else {
+          // luego de cerrar completamente, limpiar pantalla (quitar todo)
+          setTimeout(()=> {
+            document.body.innerHTML = '<div style="height:100vh;display:flex;align-items:center;justify-content:center;background:#071026;color:#fff;font-family:Inter,Arial;padding:20px"><h2>Sesi\u00f3n finalizada.</h2></div>';
+          }, 700);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    // Pequeño UX: al escribir en inputs oculta errores
+    userInput.addEventListener('input', ()=> hideError(userError));
+    passInput.addEventListener('input', ()=> hideError(passError));
+
+    // Opcional: colocar valor por defecto para pruebas
+    userInput.value = "";
+    passInput.value = "";
+
+    // accesibilidad: Enter to click finalizar if modal open
+    document.addEventListener('keydown', (ev)=>{
+      if(ev.key === 'Escape'){
+        // si el modal está abierto, cerrarlo
+        if(modalMsg.classList.contains('show')) {
+          modalMsg.classList.remove('show');
+        }
+      }
+    });
+
+  </script>
+</body>
+</html>
